@@ -452,6 +452,32 @@
       .otp-digit { width: 44px; height: 54px; font-size: 22px; }
       .etapa-picker { grid-template-columns: 1fr; }
     }
+
+    /* ── Devoluciones ── */
+    #devEntrada[hidden] { display:none; }
+    .dev-entrada { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .dev-badge { display:inline-flex; min-width:24px; height:24px; padding:0 7px; border-radius:99px;
+      background:#fff; color:var(--brand); font-size:12px; font-weight:800; align-items:center; justify-content:center; margin-left:8px; }
+    .dev-item { background:#fff; border:1px solid var(--border); border-radius:var(--r); padding:14px 16px; margin-bottom:10px; }
+    .dev-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:6px; }
+    .dev-nombre { font-size:15px; font-weight:800; word-break:break-word; }
+    .dev-estado { flex-shrink:0; padding:4px 10px; border-radius:99px; font-size:11px; font-weight:800; background:var(--gray); color:var(--muted); }
+    .dev-estado.e-solicitada { background:#e0e7ff; color:#3730a3; }
+    .dev-estado.e-liquidacion_enviada, .dev-estado.e-liquidacion_aceptada { background:var(--amber-bg); color:var(--amber); }
+    .dev-estado.e-en_pago { background:#e0f2fe; color:#075985; }
+    .dev-estado.e-pagada { background:var(--green-bg); color:#166534; }
+    .dev-estado.e-rechazada { background:var(--brand-soft); color:var(--brand-deep); }
+    .dev-meta { font-size:12px; color:var(--muted); line-height:1.6; }
+    .dev-meta a { color:#128C4A; font-weight:700; display:inline-block; min-height:44px; line-height:44px; }
+    .dev-dias { font-size:13px; font-weight:800; margin:6px 0; color:var(--text); }
+    .dev-dias.rojo { color:var(--brand-dark); } .dev-dias.ambar { color:var(--amber); }
+    .dev-txt { font-size:13px; line-height:1.5; margin-top:6px; white-space:pre-wrap; word-break:break-word; }
+    .dev-txt b { font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); display:block; }
+    .dev-item .btn { margin-top:10px; min-height:44px; }
+    .chip { min-height:44px; }
+    .chip:focus-visible, .dev-meta a:focus-visible { outline:3px solid var(--brand); outline-offset:2px; }
+    .dev-vacio { text-align:center; color:var(--muted); font-size:14px; padding:30px 10px; }
+    .dev-contador { font-size:12px; color:var(--muted); text-align:right; margin-top:4px; }
   </style>
   <link rel="stylesheet" href="educacion.css">
 </head>
@@ -537,6 +563,13 @@
       <div class="edu-bar"><i data-edu-bar></i></div>
       <p class="edu-m" data-edu-txt style="margin-bottom:10px;"></p>
       <button class="btn btn-primary" onclick="EDU.abrir()">Ver cursos</button>
+    </div>
+
+    <div class="card" id="devEntrada" hidden>
+      <div class="card-title">Devoluciones</div>
+      <button class="btn btn-primary" onclick="abrirDevoluciones()" aria-label="Abrir devoluciones">
+        Devoluciones<span class="dev-badge" id="devBadge" aria-label="activas">—</span>
+      </button>
     </div>
 
     <div class="card" id="resumenPagos">
@@ -706,6 +739,60 @@
   </div>
 </div>
 
+<!-- ══════════════════════════════════════════
+     DEVOLUCIONES (solo admin / contabilidad)
+══════════════════════════════════════════ -->
+<div class="screen" id="screenDevoluciones">
+  <div class="app-header">
+    <button class="back-btn" onclick="irA('screenClientes')" aria-label="Volver">←</button>
+    <div class="header-info">
+      <h1>Devoluciones</h1>
+      <p id="devSub">Solicitudes de devolución</p>
+    </div>
+    <img src="logo-color.png" alt="GWA" class="header-logo" width="65" height="24">
+  </div>
+  <div class="scroll">
+    <div class="filtros" role="group" aria-label="Filtrar devoluciones">
+      <button class="chip on" id="devFiltroActivas" aria-pressed="true" onclick="setFiltroDev('activas')">Activas</button>
+      <button class="chip" id="devFiltroTodas" aria-pressed="false" onclick="setFiltroDev('todas')">Todas</button>
+    </div>
+    <div id="devLista" aria-busy="false"></div>
+  </div>
+  <div class="bottom-bar">
+    <button class="btn btn-primary" onclick="cargarDevoluciones()">Actualizar</button>
+  </div>
+</div>
+
+<div class="screen" id="screenDevolucion">
+  <div class="app-header">
+    <button class="back-btn" onclick="irA('screenDevoluciones')" aria-label="Volver">←</button>
+    <div class="header-info">
+      <h1>Editar devolución</h1>
+      <p id="devEdNombre">—</p>
+    </div>
+    <img src="logo-color.png" alt="GWA" class="header-logo" width="65" height="24">
+  </div>
+  <div class="scroll">
+    <div id="devEdTarjeta"></div>
+    <div class="card">
+      <div class="campo">
+        <label for="devEdEstado">Estado</label>
+        <select id="devEdEstado"></select>
+      </div>
+      <div class="campo" style="margin-bottom:0;">
+        <label for="devEdNota">Nota visible para el cliente</label>
+        <textarea id="devEdNota" maxlength="500" aria-describedby="devEdCont" oninput="contarNotaDev()"></textarea>
+        <div class="dev-contador" id="devEdCont">0/500</div>
+      </div>
+      <p id="devEdMsg" aria-live="polite" class="dev-meta" style="margin-top:8px;"></p>
+    </div>
+  </div>
+  <div class="bottom-bar">
+    <button class="btn btn-secondary btn-sm" onclick="irA('screenDevoluciones')">Atrás</button>
+    <button class="btn btn-primary" id="btnGuardarDev" onclick="guardarDevolucion()">Guardar</button>
+  </div>
+</div>
+
 <div id="toast" role="status"></div>
 <div id="loader"><div class="spinner"></div><p id="loaderMsg">Cargando...</p></div>
 
@@ -733,7 +820,8 @@ const WH = {
   etapa:      BASE + "/asesor-etapa",
   documento:  BASE + "/cliente-subir-documento",   // reutilizado (sube a GHL + Sheet)
   pago:       BASE + "/registrar-abono",           // reutilizado (soporte + suma a Pagado)
-  nota:       BASE + "/asesor-nota"                // crea nota [cliente] en GHL -> notificación
+  nota:       BASE + "/asesor-nota",               // crea nota [cliente] en GHL -> notificación
+  devoluciones: BASE + "/asesor-devoluciones"       // listar / actualizar solicitudes de devolución
 };
 
 const ETAPAS = ["Perfilado", "Documentos", "En proceso", "Finalizado"];
@@ -894,6 +982,7 @@ async function cargarClientes() {
     renderClientes();
     irA("screenClientes");
     EDU.refrescarEntrada();
+    prepararEntradaDevoluciones();
   } catch(e) { hideLoader(); toast("Error de conexión"); }
 }
 
@@ -1284,6 +1373,178 @@ async function enviarPago() {
     irA("screenPagoOk");
   } catch(e) { hideLoader(); toast("Error de conexión. Intenta de nuevo.", 6000); }
   finally { guardandoPago = false; if (btn) btn.disabled = false; }
+}
+
+/* ══════════════════════════════════════════
+   DEVOLUCIONES (solo admin o contabilidad)
+══════════════════════════════════════════ */
+const DEV_CONTABILIDAD_ID = "8ribQB1rk2vMdVIRSbkQ"; // Lorena
+const DEV_ESTADOS = [
+  ["solicitada", "Solicitud recibida"],
+  ["liquidacion_enviada", "Liquidación enviada"],
+  ["liquidacion_aceptada", "Liquidación aceptada"],
+  ["en_pago", "Pago en proceso"],
+  ["pagada", "Pagada"],
+  ["rechazada", "Rechazada"]
+];
+const DEV_LABEL = Object.fromEntries(DEV_ESTADOS);
+let devoluciones = [], devFiltro = "activas", devCargando = false, devGuardando = false, devActual = null;
+
+function puedeVerDevoluciones() {
+  return !!sesion && (sesion.isAdmin === true || sesion.asesorId === DEV_CONTABILIDAD_ID);
+}
+function devActiva(d) { return d && d.estado !== "pagada" && d.estado !== "rechazada"; }
+function devClave(d) { return String(d.contactId) + "|" + String(d.fechaSolicitud); }
+function fechaCorta(iso) {
+  const t = Date.parse(iso || "");
+  if (!Number.isFinite(t)) return "—";
+  return new Date(t).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" });
+}
+function ordenarDevoluciones(lista) {
+  const dias = d => (typeof d.diasHabilesRestantes === "number" && Number.isFinite(d.diasHabilesRestantes)) ? d.diasHabilesRestantes : Infinity;
+  return lista.slice().sort((a, b) =>
+    (devActiva(b) - devActiva(a)) || (dias(a) - dias(b)) ||
+    ((Date.parse(a.fechaSolicitud) || 0) - (Date.parse(b.fechaSolicitud) || 0)));
+}
+function actualizarBadgeDev() {
+  const n = devoluciones.filter(devActiva).length;
+  const b = document.getElementById("devBadge");
+  if (b) { b.textContent = n; b.setAttribute("aria-label", n + " activas"); }
+}
+function prepararEntradaDevoluciones() {
+  const card = document.getElementById("devEntrada");
+  if (!card) return;
+  card.hidden = !puedeVerDevoluciones();
+  if (!card.hidden) cargarDevoluciones(true);
+}
+function abrirDevoluciones() {
+  if (!puedeVerDevoluciones()) return;
+  irA("screenDevoluciones");
+  renderDevoluciones();
+  cargarDevoluciones();
+}
+function setFiltroDev(f) {
+  devFiltro = f;
+  ["Activas", "Todas"].forEach(k => {
+    const el = document.getElementById("devFiltro" + k);
+    const on = k.toLowerCase() === f;
+    el.classList.toggle("on", on); el.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  renderDevoluciones();
+}
+async function cargarDevoluciones(silencioso) {
+  if (!puedeVerDevoluciones() || devCargando) return;
+  devCargando = true;
+  const lista = document.getElementById("devLista");
+  if (!silencioso) { lista.setAttribute("aria-busy", "true"); if (!devoluciones.length) lista.innerHTML = '<div class="dev-vacio">Cargando devoluciones...</div>'; }
+  let r;
+  try { r = await post(WH.devoluciones, { token: sesion.token, accion: "listar" }); }
+  catch (e) { r = { ok: false, error: "Error de conexión" }; }
+  devCargando = false;
+  lista.setAttribute("aria-busy", "false");
+  if (r.vencida) return;
+  if (r.ok !== true || !Array.isArray(r.devoluciones)) {
+    if (silencioso) return;
+    lista.innerHTML = `<div class="dev-vacio"><p></p><button class="btn btn-primary" style="margin-top:14px;" onclick="cargarDevoluciones()">Reintentar</button></div>`;
+    lista.querySelector("p").textContent = r.error || r.mensaje || "No se pudieron cargar las devoluciones.";
+    return;
+  }
+  devoluciones = r.devoluciones.filter(d => d && typeof d === "object");
+  actualizarBadgeDev();
+  renderDevoluciones();
+}
+function tarjetaDevolucion(d, conBoton) {
+  const tel = String(d.telefono || "").replace(/\D/g, "");
+  const dias = d.diasHabilesRestantes;
+  let diasHtml = "";
+  if (devActiva(d) && typeof dias === "number" && Number.isFinite(dias)) {
+    const cls = dias <= 10 ? "rojo" : (dias <= 20 ? "ambar" : "");
+    const txt = dias < 0 ? `Vencida hace ${Math.abs(dias)} días hábiles`
+      : (dias === 1 ? "Falta 1 día hábil" : `Faltan ${dias} días hábiles`);
+    diasHtml = `<div class="dev-dias ${cls}">${esc(txt)}</div>`;
+  }
+  const estado = String(d.estado || "");
+  const estCls = DEV_LABEL[estado] ? "e-" + estado : "";
+  return `<div class="dev-item">
+    <div class="dev-top">
+      <div class="dev-nombre">${esc(d.nombre || "Sin nombre")}</div>
+      <span class="dev-estado ${estCls}">${esc(DEV_LABEL[estado] || estado || "—")}</span>
+    </div>
+    <div class="dev-meta">
+      ${tel ? `<a href="${esc(urlSegura("https://wa.me/" + tel))}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp ${esc(d.nombre || "")}">${esc(d.telefono)}</a><br>` : ""}
+      ${d.correo ? esc(d.correo) + "<br>" : ""}
+      Solicitud: ${esc(fechaCorta(d.fechaSolicitud))} · Límite: ${esc(fechaCorta(d.fechaLimite))}
+    </div>
+    ${diasHtml}
+    ${d.motivo ? `<div class="dev-txt"><b>Motivo</b>${esc(d.motivo)}</div>` : ""}
+    ${d.nota ? `<div class="dev-txt"><b>Nota al cliente</b>${esc(d.nota)}</div>` : ""}
+    ${conBoton ? `<button class="btn btn-secondary" data-dev="${esc(devClave(d))}">Ver / editar</button>` : ""}
+  </div>`;
+}
+function renderDevoluciones() {
+  const lista = document.getElementById("devLista");
+  if (!lista) return;
+  const activas = devoluciones.filter(devActiva).length;
+  document.getElementById("devSub").textContent = `${activas} activas · ${devoluciones.length} en total`;
+  if (devCargando && !devoluciones.length) return;
+  const vis = ordenarDevoluciones(devFiltro === "activas" ? devoluciones.filter(devActiva) : devoluciones);
+  if (!vis.length) { lista.innerHTML = '<div class="dev-vacio">No hay solicitudes de devolución</div>'; return; }
+  lista.innerHTML = vis.map(d => tarjetaDevolucion(d, true)).join("");
+  lista.querySelectorAll("button[data-dev]").forEach(b => {
+    b.addEventListener("click", () => abrirDevolucion(b.getAttribute("data-dev")));
+  });
+}
+function abrirDevolucion(clave) {
+  const d = devoluciones.find(x => devClave(x) === clave);
+  if (!d) return;
+  devActual = clave;
+  document.getElementById("devEdNombre").textContent = d.nombre || "Sin nombre";
+  document.getElementById("devEdTarjeta").innerHTML = tarjetaDevolucion(d, false);
+  const sel = document.getElementById("devEdEstado");
+  sel.innerHTML = DEV_ESTADOS.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
+  sel.value = DEV_LABEL[d.estado] ? d.estado : "solicitada";
+  document.getElementById("devEdNota").value = String(d.nota || "").slice(0, 500);
+  document.getElementById("devEdMsg").textContent = "";
+  contarNotaDev();
+  irA("screenDevolucion");
+}
+function contarNotaDev() {
+  document.getElementById("devEdCont").textContent = document.getElementById("devEdNota").value.length + "/500";
+}
+async function guardarDevolucion() {
+  if (devGuardando || !devActual) return;
+  const d = devoluciones.find(x => devClave(x) === devActual);
+  if (!d) return;
+  const estado = document.getElementById("devEdEstado").value;
+  const nota = document.getElementById("devEdNota").value.trim().slice(0, 500);
+  if (!DEV_LABEL[estado]) return;
+  if ((estado === "pagada" || estado === "rechazada") && estado !== d.estado &&
+      !confirm(`¿Marcar la devolución de ${d.nombre || "este cliente"} como "${DEV_LABEL[estado]}"? El cliente lo verá en su app.`)) return;
+  devGuardando = true;
+  const btn = document.getElementById("btnGuardarDev");
+  const msg = document.getElementById("devEdMsg");
+  btn.disabled = true; btn.textContent = "Guardando...";
+  msg.textContent = "Guardando cambios...";
+  let r;
+  try {
+    r = await post(WH.devoluciones, { token: sesion.token, accion: "actualizar",
+      contactId: d.contactId, fechaSolicitud: d.fechaSolicitud, estado, nota });
+  } catch (e) { r = { ok: false, error: "Error de conexión" }; }
+  devGuardando = false;
+  btn.disabled = false; btn.textContent = "Guardar";
+  if (r.vencida) return;
+  if (r.ok !== true || !r.devolucion || typeof r.devolucion !== "object") {
+    const e = r.error || r.mensaje || "No se pudo guardar. Intenta de nuevo.";
+    msg.textContent = e; toast(e, 5000); return;
+  }
+  const i = devoluciones.findIndex(x => devClave(x) === devActual);
+  if (i >= 0) devoluciones[i] = Object.assign({}, devoluciones[i], r.devolucion);
+  devActual = i >= 0 ? devClave(devoluciones[i]) : devActual;
+  actualizarBadgeDev();
+  renderDevoluciones();
+  if (i >= 0) document.getElementById("devEdTarjeta").innerHTML = tarjetaDevolucion(devoluciones[i], false);
+  msg.textContent = "Cambios guardados.";
+  toast("Devolución actualizada");
 }
 
 /* ══════════════════════════════════════════

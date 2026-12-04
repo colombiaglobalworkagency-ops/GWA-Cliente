@@ -1,11 +1,11 @@
-const CACHE = "gwa-cliente-v11";
+const CACHE = "gwa-cliente-v12";
 const BASE = self.location.pathname.replace(/\/sw\.js$/, "");
 // Solo lo necesario para abrir la app de clientes sin red. asesor.html y pago-exitoso.html
 // no se precargan: funcionan con red y, si se visitan, quedan en caché como cualquier navegación.
 const ASSETS = [BASE + "/", BASE + "/index.html", BASE + "/educacion.js", BASE + "/educacion.css", BASE + "/origen-gwa.js", BASE + "/logo-color.png", BASE + "/manifest.json"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: "reload" })))));
   self.skipWaiting();
 });
 
@@ -42,7 +42,17 @@ self.addEventListener("fetch", e => {
     return;
   }
 
-  // Recursos estáticos: stale-while-revalidate
+  // Scripts y estilos: red primero (sin caché HTTP) para no quedar con versiones viejas; sin red, caché
+  if (/\.(js|css)$/.test(url.pathname)) {
+    e.respondWith(
+      fetch(req, { cache: "no-cache" })
+        .then(resp => guardar(req, resp))
+        .catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || Response.error()))
+    );
+    return;
+  }
+
+  // Resto de recursos estáticos (imágenes, manifest): stale-while-revalidate
   e.respondWith(
     caches.match(req).then(enCache => {
       const red = fetch(req).then(resp => guardar(req, resp)).catch(() => enCache || Response.error());

@@ -231,12 +231,17 @@ const EDU = (function () {
   }
 
   /* ---------- API pública ---------- */
-  async function abrir() {
+  /* opts.debeNavegar(): si devuelve false al terminar la carga (el usuario ya se fue a otra pestaña),
+     no se navega a Educación ni se avisa del error. */
+  async function abrir(opts) {
+    const debeNavegar = (opts && typeof opts.debeNavegar === 'function') ? opts.debeNavegar : () => true;
     const act = document.querySelector('.screen.active');
     if (act && !['screenEducacion', 'screenCurso', 'screenReproductor'].includes(act.id)) origen = act.id;
     construir(); await enviando; /* que el último avance llegue al servidor antes de leer el estado */
-    const ok = await cargar(); if (!ok) { cfg.toast('No pudimos cargar los cursos. Inténtalo de nuevo.'); return; }
-    pintarCursos(); cfg.irA('screenEducacion');
+    const ok = await cargar();
+    if (!ok) { if (debeNavegar()) cfg.toast('No pudimos cargar los cursos. Inténtalo de nuevo.'); return false; }
+    if (!debeNavegar()) return false;
+    pintarCursos(); cfg.irA('screenEducacion'); return true;
   }
   async function refrescarEntrada() {
     const tarjetas = document.querySelectorAll('[data-edu-entrada]'); if (!tarjetas.length || !cfg || !(cfg.getToken && cfg.getToken())) return;
